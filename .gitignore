@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# IDE
+.idea/
+.vscode/
+
+# Data (raw and processed datasets are not versioned)
+datasets
+说明.txt
+
+# Experiment artifacts
+outputs/
+results.txt
+*.pth
+*.pt
+*.ckpt
+*.onnx
+*.engine
+
+# OS
+.DS_Store
+Thumbs.db

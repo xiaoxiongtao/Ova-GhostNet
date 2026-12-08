@@ -1,0 +1,8 @@
+# Original compact GhostNet baseline on Dataset A (PCOS, 2 classes).
+dataset: pcos
+model:
+  name: ghostnet
+  pretrained: false
+  dropout: 0.0
+train:
+  epochs: 50

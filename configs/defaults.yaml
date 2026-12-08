@@ -1,0 +1,75 @@
+# Default configuration merged with a dataset file and an experiment file.
+# Precedence: defaults < datasets/<name>.yaml < experiments/<file>.yaml < CLI --set
+
+seed: 42
+dataset: pcos
+
+data:
+  input_size: 224
+  num_workers: 4
+  pin_memory: true
+  split_ratios:
+    train: 0.70
+    val: 0.15
+    test: 0.15
+  phash_threshold: 6
+  preprocessing:
+    clahe: true
+    clip_limit: 2.0
+    tile_grid_size: 8
+    gaussian_blur_kernel: 5
+  augmentation:
+    random_rotation_degrees: 15
+    horizontal_flip: 0.0
+    random_resized_crop: null
+    random_erasing: 0.0
+  normalize:
+    mean: [0.485, 0.456, 0.406]
+    std: [0.229, 0.224, 0.225]
+
+model:
+  name: ova_ghostnet
+  pretrained: false
+  dropout: 0.0
+  # AR-Ghost replaces one bottleneck in Stage 3 and one in Stage 4.
+  use_ar: true
+  ar_blocks: [[3, 1], [4, 0]]
+  ar_weighting: dynamic   # dynamic | static | uniform
+  ar_reduction: 16
+  ar_min_hidden: 4
+  # Cross-stage fusion of Stage 3 and Stage 5 features.
+  use_cslf: true
+  cslf_dim: 24
+  cslf_reduction: 4
+
+train:
+  epochs: 50
+  batch_size: 32
+  optimizer: adam
+  lr: 5.0e-4
+  weight_decay: 1.0e-4
+  momentum: 0.9
+  scheduler: cosine
+  warmup_epochs: 0
+  min_lr_ratio: 0.002
+  label_smoothing: 0.0
+  class_weights: balanced
+  sampler: null           # null | weighted
+  amp: true
+  grad_clip: 1.0
+  monitor: macro_f1       # loss | accuracy | balanced_accuracy | macro_f1 | roc_auc_macro
+  mode: auto
+  early_stopping: true
+  patience: 15
+  min_delta: 0.0
+  deterministic: false
+  log_branch_weights: true
+
+eval:
+  batch_size: 64
+  splits: [val, test]
+
+output:
+  root: outputs
+  save_predictions: true
+  save_plots: true

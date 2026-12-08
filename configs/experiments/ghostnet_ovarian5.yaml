@@ -1,0 +1,8 @@
+# Original compact GhostNet baseline on Dataset B (5 classes).
+dataset: ovarian5
+model:
+  name: ghostnet
+  pretrained: false
+  dropout: 0.0
+train:
+  epochs: 50

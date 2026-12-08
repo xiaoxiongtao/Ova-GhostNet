@@ -1,0 +1,30 @@
+# Structure ablation on Dataset A (PCOS, 2 classes).
+# Each variant keeps the same data, optimizer, schedule, and seed list.
+dataset: pcos
+seeds: [42, 43, 44]
+train:
+  epochs: 50
+
+base_model:
+  name: ova_ghostnet
+  pretrained: false
+  dropout: 0.0
+  ar_blocks: [[3, 1], [4, 0]]
+  ar_reduction: 16
+  use_cslf: true
+  cslf_dim: 24
+  cslf_reduction: 4
+
+variants:
+  - name: A0_ghostnet
+    model: {name: ghostnet}
+  - name: A1_ar_ghost
+    model: {use_ar: true, use_cslf: false}
+  - name: A2_cslf
+    model: {use_ar: false, use_cslf: true}
+  - name: A3_full
+    model: {use_ar: true, use_cslf: true, ar_weighting: dynamic}
+  - name: A4_uniform_weights
+    model: {use_ar: true, use_cslf: true, ar_weighting: uniform}
+  - name: A5_static_weights
+    model: {use_ar: true, use_cslf: true, ar_weighting: static}

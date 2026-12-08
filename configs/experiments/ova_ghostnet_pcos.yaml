@@ -1,0 +1,11 @@
+# Full Ova-GhostNet on Dataset A (PCOS, 2 classes).
+dataset: pcos
+model:
+  name: ova_ghostnet
+  use_ar: true
+  ar_blocks: [[3, 1], [4, 0]]
+  ar_weighting: dynamic
+  use_cslf: true
+  cslf_dim: 24
+train:
+  epochs: 50

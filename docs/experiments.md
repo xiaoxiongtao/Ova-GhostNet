@@ -1,0 +1,158 @@
+# 实验方案与运行命令
+
+## 1. 实验矩阵
+
+### 1.1 结构消融（两个数据集分别执行）
+
+| 编号 | AR-Ghost | CSLF | 分支权重 | 目的 |
+| --- | --- | --- | --- | --- |
+| A0 | × | × | — | 原始 GhostNet |
+| A1 | ✓ | × | dynamic | 模块一贡献 |
+| A2 | × | ✓ | — | 模块二贡献 |
+| A3 | ✓ | ✓ | dynamic | 完整模型 |
+| A4 | ✓ | ✓ | uniform | 验证“是否加权” |
+| A5 | ✓ | ✓ | static | 验证“输入自适应” |
+
+配置：`configs/experiments/ablation_pcos.yaml`、`configs/experiments/ablation_ovarian5.yaml`。默认 seeds `[42, 43, 44]`。
+
+### 1.2 轻量化基线对比
+
+| 网络 | 注册名 | 说明 |
+| --- | --- | --- |
+| GhostNet | `ghostnet` | 原始基线 |
+| Ova-GhostNet | `ova_ghostnet` | 改进模型 |
+| ResNet18 | `resnet18` | 经典 CNN |
+| MobileNetV2 | `mobilenet_v2` | 轻量 CNN |
+| MobileNetV3-Small | `mobilenet_v3_small` | 移动端 |
+| ShuffleNetV2 | `shufflenet_v2_x1_0` | 高效通道结构 |
+| EfficientNet-B0 | `efficientnet_b0` | 效率/精度平衡 |
+| GoogLeNet | `googlenet` | 可选 |
+| DenseNet121 | `densenet121` | 可选 |
+| ViT-B/16 | `vit_base_patch16_224` | 可选（需 timm） |
+| GhostNetV2 | `ghostnetv2_100` | 可选（需 timm） |
+
+所有模型使用同一数据划分、同一优化器/epoch/输入尺寸，只替换模型主体；预训练默认关闭（`model.pretrained: false`），以保证从零训练的可比性。
+
+## 2. 推荐执行顺序
+
+### 第一步：数据
+
+```bash
+python -m scripts.prepare_dataset --dataset all
+python -m scripts.analyze_dataset --dataset all
+```
+
+### 第二步：主实验（每个数据集 × 每个模型 × 3 seeds）
+
+```bash
+# Dataset A
+python -m scripts.train --config configs/experiments/ghostnet_pcos.yaml --seed 42
+python -m scripts.train --config configs/experiments/ova_ghostnet_pcos.yaml --seed 42
+
+# Dataset B
+python -m scripts.train --config configs/experiments/ghostnet_ovarian5.yaml --seed 42
+python -m scripts.train --config configs/experiments/ova_ghostnet_ovarian5.yaml --seed 42
+```
+
+多 seed（bash）：
+
+```bash
+for s in 42 43 44; do
+  python -m scripts.train --config configs/experiments/ova_ghostnet_pcos.yaml --seed $s
+  python -m scripts.train --config configs/experiments/ova_ghostnet_ovarian5.yaml --seed $s
+done
+```
+
+### 第三步：消融
+
+```bash
+python -m scripts.ablation --config configs/experiments/ablation_pcos.yaml
+python -m scripts.ablation --config configs/experiments/ablation_ovarian5.yaml
+```
+
+已完成的 run 默认跳过；需要重跑时加 `--overwrite`，断点续训加 `--resume`。
+
+### 第四步：基线对比模型
+
+以 Dataset B、seed 42 为例：
+
+```bash
+for m in resnet18 mobilenet_v2 mobilenet_v3_small shufflenet_v2_x1_0 efficientnet_b0; do
+  python -m scripts.train \
+    --config configs/experiments/ghostnet_ovarian5.yaml \
+    --set model.name=$m \
+    --run-name baselines/$m/seed42 \
+    --seed 42
+done
+```
+
+Dataset A 将配置替换为 `ghostnet_pcos.yaml` 即可。注意：如果使用预训练权重，需在论文中明确说明，并对所有对比模型统一设置。
+
+### 第五步：汇总与可视化
+
+```bash
+python -m scripts.aggregate_results --dataset pcos
+python -m scripts.aggregate_results --dataset ovarian5
+```
+
+生成 `outputs/tables/aggregate_*.{csv,md,tex}` 和均值±标准差图。
+
+### 第六步：效率与性能—复杂度权衡
+
+```bash
+python -m scripts.benchmark_efficiency --dataset ovarian5 --batch-sizes 1 32 --device cpu cuda
+python -m scripts.plot_tradeoff \
+  --efficiency outputs/tables/efficiency_ovarian5.csv \
+  --metrics outputs/tables/aggregate_ovarian5.csv \
+  --x parameters_m --y macro_f1_mean
+```
+
+若无 GPU，去掉 `cuda`；CPU 延迟测量受线程数影响，论文中需注明硬件与线程设置。
+
+### 第七步：可解释性与鲁棒性
+
+Grad-CAM（同时对比原始 GhostNet）：
+
+```bash
+python -m scripts.gradcam \
+  --checkpoint outputs/runs/ovarian5/ova_ghostnet_ovarian5/seed42/checkpoints/best.pt \
+  --baseline-checkpoint outputs/runs/ovarian5/ghostnet_ovarian5/seed42/checkpoints/best.pt \
+  --num-per-class 3
+```
+
+鲁棒性：
+
+```bash
+python -m scripts.evaluate_robustness \
+  --checkpoint outputs/runs/ovarian5/ova_ghostnet_ovarian5/seed42/checkpoints/best.pt
+```
+
+## 3. 统计与报告规范
+
+- 每个配置至少 3 个 seed；报告 **mean ± std**，不要只报最好 seed。
+- 模型选择只看验证集；测试集最后评估一次。
+- 五分类报告：macro-F1、balanced accuracy、每类 P/R/F1、混淆矩阵、macro-AUROC；不要只报 accuracy。
+- 消融结论必须分别由 A1/A2（模块贡献）与 A4/A5（加权机制）支撑，而不是只看 A3 > A0。
+- 效率结论必须绑定硬件、batch size、输入尺寸、计时方法；FLOPs 统一用 fvcore 口径。
+- 两个数据集是独立任务，不能表述为跨数据集泛化或多任务联合学习。
+- 若做 Grad-CAM 定量评价，需要专家 ROI；没有 ROI 时只做定性分析，不要编造定位精度。
+
+## 4. 论文工作路线（对应说明.txt）
+
+1. 复现原始 GhostNet 基线（A0）。
+2. 实现 AR-Ghost，先验证 Stage3/Stage4 插入位置。
+3. 实现 CSLF，验证 Stage3+Stage5 融合。
+4. 完整消融 A0–A5，两个数据集 × 多 seed。
+5. 轻量对比、鲁棒性、Grad-CAM、实际推理速度。
+6. 论文撰写：医学动机 → 模块机制 → 性能/复杂度权衡 → 可复现性。
+
+可选的 ECA 对照属于额外消融，不是本项目的核心创新模块；当前代码未内置 ECA，以免与两个主模块混淆。若需要，可在 Stage5 后接入 ECA 并作为独立配置实现。
+
+## 5. 可复现性清单
+
+- [ ] 固定数据划分：`manifest.csv` + `summary.json` 随实验保存。
+- [ ] 固定 seeds：配置或 `--seed`。
+- [ ] 记录实际配置：每个 run 的 `config.yaml`。
+- [ ] 记录环境：Python/PyTorch/CUDA 版本、GPU 型号。
+- [ ] 需要严格确定性时：`--set train.deterministic=true --set train.amp=false`。
+- [ ] 论文中说明近重复去重与划分方式，以及是否存在患者级划分。
