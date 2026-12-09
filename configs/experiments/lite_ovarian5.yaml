@@ -1,0 +1,17 @@
+# Route 2, step 1: accuracy-oriented lite validation on Dataset B (5 classes).
+# CSLF-only (A2), width 0.875, 224x224 input, 100 epochs.  ~50k parameters,
+# still smaller than the GhostNet baseline (57,957).  No distillation.
+# The 192/50-epoch variant measured test macro-F1 95.50; 224/100 is the next point.
+dataset: ovarian5
+model:
+  name: ova_ghostnet
+  use_ar: false
+  use_cslf: true
+  cslf_dim: 24
+  cslf_weighting: dynamic
+  cslf_align: upsample
+  width_mult: 0.875
+data:
+  input_size: 224
+train:
+  epochs: 50

@@ -133,6 +133,11 @@ def validate_config(config: Mapping[str, Any]) -> None:
     model = config.get("model", {})
     if not model.get("name"):
         raise ValueError("model.name is required.")
+
+    width_mult = float(model.get("width_mult", 1.0))
+    if not 0.0 < width_mult <= 2.0:
+        raise ValueError(f"model.width_mult must be in (0, 2], got {width_mult!r}.")
+
     if model.get("name") == "ova_ghostnet":
         weighting = model.get("ar_weighting", "dynamic")
         if weighting not in ("dynamic", "static", "uniform"):
@@ -140,9 +145,33 @@ def validate_config(config: Mapping[str, Any]) -> None:
                 "model.ar_weighting must be one of dynamic/static/uniform, "
                 f"got {weighting!r}."
             )
+        cslf_weighting = model.get("cslf_weighting", "dynamic")
+        if cslf_weighting not in ("dynamic", "static", "uniform"):
+            raise ValueError(
+                "model.cslf_weighting must be one of dynamic/static/uniform, "
+                f"got {cslf_weighting!r}."
+            )
+        cslf_align = model.get("cslf_align", "upsample")
+        if cslf_align not in ("upsample", "downsample"):
+            raise ValueError(
+                "model.cslf_align must be one of upsample/downsample, "
+                f"got {cslf_align!r}."
+            )
         for stage, block in model.get("ar_blocks", []):
             if not (1 <= int(stage) <= 5) or int(block) < 0:
                 raise ValueError(f"Invalid AR-Ghost block target: stage={stage}, block={block}")
+
+    distill = train.get("distill") or {}
+    if bool(distill.get("enabled", False)):
+        if not distill.get("teacher_checkpoint"):
+            raise ValueError(
+                "train.distill.teacher_checkpoint is required when distillation is enabled."
+            )
+        if float(distill.get("temperature", 4.0)) <= 0:
+            raise ValueError("train.distill.temperature must be > 0.")
+        alpha = float(distill.get("alpha", 0.5))
+        if not 0.0 <= alpha <= 1.0:
+            raise ValueError("train.distill.alpha must be in [0, 1].")
 
 
 def config_to_yaml(config: Mapping[str, Any]) -> str:

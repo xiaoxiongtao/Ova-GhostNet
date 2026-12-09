@@ -1,0 +1,18 @@
+# Route 2, step 3: edge-lite target on Dataset A (2 classes).
+# CSLF-only, width 0.75, 192x192 input, uniform fusion, fusion at 14x14.
+# ~40.8k parameters (~30% smaller than GhostNet), ~0.034 GMACs at 192.
+# Recommended to train with distillation from the full A2/A4 checkpoint; see
+# docs/lite.md for the command.
+dataset: pcos
+model:
+  name: ova_ghostnet
+  use_ar: false
+  use_cslf: true
+  cslf_dim: 16
+  cslf_weighting: uniform
+  cslf_align: downsample
+  width_mult: 0.75
+data:
+  input_size: 192
+train:
+  epochs: 50

@@ -15,6 +15,11 @@ A5          yes        yes     static branch weights
 ==========  =========  ======  =====================
 
 The AR weighting mode is selectable through ``ar_weighting``.
+
+For the edge-lite model use ``use_ar=False`` and a width multiplier
+(``width_mult=0.875`` or ``0.75``); CSLF fusion can additionally use
+``cslf_weighting="uniform"`` and ``cslf_align="downsample"`` to remove the
+adaptive gate and the bilinear interpolate.
 """
 
 from __future__ import annotations
@@ -25,13 +30,8 @@ import torch
 import torch.nn as nn
 
 from .ar_ghost import ARGhostBottleneck
-from .cslf import CSLF
-from .ghostnet import (
-    STAGE3_CHANNELS,
-    STAGE5_CHANNELS,
-    build_ghost_stages,
-    build_stem,
-)
+from .cslf import ALIGN_MODES, WEIGHTING_MODES, CSLF
+from .ghostnet import build_ghost_stages, build_stem
 
 DEFAULT_AR_BLOCKS: tuple[tuple[int, int], ...] = ((3, 1), (4, 0))
 
@@ -51,16 +51,33 @@ class OvaGhostNet(nn.Module):
         use_cslf: bool = True,
         cslf_dim: int = 24,
         cslf_reduction: int = 4,
+        cslf_weighting: str = "dynamic",
+        cslf_align: str = "upsample",
         dropout: float = 0.0,
+        width_mult: float = 1.0,
     ) -> None:
         super().__init__()
         self.num_classes = num_classes
         self.use_ar = use_ar
         self.use_cslf = use_cslf
+        self.width_mult = float(width_mult)
+        self.cslf_weighting = str(cslf_weighting).lower()
+        self.cslf_align = str(cslf_align).lower()
+        if self.cslf_weighting not in WEIGHTING_MODES:
+            raise ValueError(
+                f"cslf_weighting must be one of {WEIGHTING_MODES}, "
+                f"got {cslf_weighting!r}"
+            )
+        if self.cslf_align not in ALIGN_MODES:
+            raise ValueError(
+                f"cslf_align must be one of {ALIGN_MODES}, got {cslf_align!r}"
+            )
         self.used_ar_blocks: list[tuple[int, int]] = []
 
-        self.stem = build_stem(in_chans)
-        self.stages = build_ghost_stages()
+        self.stem = build_stem(in_chans, self.width_mult)
+        self.stages = build_ghost_stages(self.width_mult)
+        self.stage3_channels = int(self.stages[2][-1].oup)
+        self.stage5_channels = int(self.stages[4][-1].oup)
 
         if use_ar:
             for target in ar_blocks:
@@ -88,10 +105,12 @@ class OvaGhostNet(nn.Module):
 
         self.cslf = (
             CSLF(
-                shallow_channels=STAGE3_CHANNELS,
-                deep_channels=STAGE5_CHANNELS,
+                shallow_channels=self.stage3_channels,
+                deep_channels=self.stage5_channels,
                 dim=cslf_dim,
                 reduction=cslf_reduction,
+                weighting=self.cslf_weighting,
+                align=self.cslf_align,
             )
             if use_cslf
             else None
@@ -99,7 +118,7 @@ class OvaGhostNet(nn.Module):
         if self.cslf is not None:
             self.cslf.short_name = "fusion"
 
-        feature_dim = cslf_dim if use_cslf else STAGE5_CHANNELS
+        feature_dim = cslf_dim if use_cslf else self.stage5_channels
         self.global_pool = nn.AdaptiveAvgPool2d(1)
         self.dropout = nn.Dropout(dropout) if dropout > 0 else nn.Identity()
         self.classifier = nn.Linear(feature_dim, num_classes)

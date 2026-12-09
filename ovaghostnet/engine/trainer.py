@@ -15,9 +15,11 @@ from typing import Any, Mapping
 import numpy as np
 import torch
 import torch.nn as nn
+import torch.nn.functional as F
 from tqdm import tqdm
 
 from ..data.datasets import DataBundle
+from ..models.registry import build_model
 from ..utils.reporting import ResultsWriter
 from ..viz import plots
 from .losses import build_criterion
@@ -54,6 +56,14 @@ class Trainer:
 
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         self.model.to(self.device)
+
+        self.distill_config = dict(self.train_config.get("distill") or {})
+        self.distill_enabled = bool(self.distill_config.get("enabled", False))
+        self.distill_temperature = float(self.distill_config.get("temperature", 4.0))
+        self.distill_alpha = float(self.distill_config.get("alpha", 0.5))
+        self.teacher: nn.Module | None = None
+        if self.distill_enabled:
+            self.teacher = self._build_teacher()
 
         self.epochs = int(self.train_config.get("epochs", 50))
         self.start_epoch = 1
@@ -126,6 +136,50 @@ class Trainer:
 
         return torch.optim.lr_scheduler.LambdaLR(self.optimizer, factor)
 
+    def _build_teacher(self) -> nn.Module:
+        checkpoint_path = self.distill_config.get("teacher_checkpoint")
+        if not checkpoint_path:
+            raise ValueError(
+                "train.distill.teacher_checkpoint is required when distillation is enabled."
+            )
+        checkpoint = load_checkpoint(checkpoint_path, map_location="cpu")
+        teacher_config = (checkpoint.get("config") or {}).get("model")
+        if not teacher_config:
+            raise ValueError(
+                f"Teacher checkpoint has no saved model config: {checkpoint_path}"
+            )
+        teacher = build_model(
+            teacher_config, num_classes=len(self.data.class_names)
+        )
+        teacher.load_state_dict(checkpoint["model_state"])
+        teacher.to(self.device).eval()
+        for parameter in teacher.parameters():
+            parameter.requires_grad_(False)
+        self.logger.info(
+            "Distillation teacher: %s (%s, T=%.2f, alpha=%.2f)",
+            checkpoint_path,
+            teacher_config.get("name"),
+            self.distill_temperature,
+            self.distill_alpha,
+        )
+        return teacher
+
+    def _distillation_loss(
+        self,
+        student_logits: torch.Tensor,
+        teacher_logits: torch.Tensor,
+        ce_loss: torch.Tensor,
+    ) -> torch.Tensor:
+        temperature = self.distill_temperature
+        student = student_logits.float()
+        teacher = teacher_logits.float()
+        kd = F.kl_div(
+            F.log_softmax(student / temperature, dim=1),
+            F.softmax(teacher / temperature, dim=1),
+            reduction="batchmean",
+        ) * (temperature * temperature)
+        return (1.0 - self.distill_alpha) * ce_loss + self.distill_alpha * kd
+
     def _collect_attention_modules(self) -> list[tuple[str, nn.Module, str, tuple[str, ...]]]:
         modules: list[tuple[str, nn.Module, str, tuple[str, ...]]] = []
         if not self.log_branch_weights:
@@ -180,6 +234,12 @@ class Trainer:
                     if isinstance(logits, tuple):
                         logits = logits[0]
                     loss = self.criterion(logits, targets)
+                    if self.distill_enabled and self.teacher is not None:
+                        with torch.no_grad():
+                            teacher_logits = self.teacher(inputs)
+                            if isinstance(teacher_logits, tuple):
+                                teacher_logits = teacher_logits[0]
+                        loss = self._distillation_loss(logits, teacher_logits, loss)
                 self.scaler.scale(loss).backward()
                 if self.amp_enabled:
                     self.scaler.unscale_(self.optimizer)

@@ -138,8 +138,15 @@ def build_model(
     pretrained = bool(config.get("pretrained", False))
     dropout = float(config.get("dropout", 0.0))
 
+    width_mult = float(config.get("width_mult", 1.0))
+
     if name == "ghostnet":
-        return GhostNet(num_classes=num_classes, in_chans=in_chans, dropout=dropout)
+        return GhostNet(
+            num_classes=num_classes,
+            in_chans=in_chans,
+            dropout=dropout,
+            width_mult=width_mult,
+        )
 
     if name == "ova_ghostnet":
         ar_blocks = config.get("ar_blocks", DEFAULT_AR_BLOCKS)
@@ -154,7 +161,10 @@ def build_model(
             use_cslf=bool(config.get("use_cslf", True)),
             cslf_dim=int(config.get("cslf_dim", 24)),
             cslf_reduction=int(config.get("cslf_reduction", 4)),
+            cslf_weighting=str(config.get("cslf_weighting", "dynamic")),
+            cslf_align=str(config.get("cslf_align", "upsample")),
             dropout=dropout,
+            width_mult=width_mult,
         )
 
     if name in TIMM_MODELS:

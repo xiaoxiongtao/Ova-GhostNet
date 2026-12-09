@@ -33,6 +33,20 @@
 
 所有模型使用同一数据划分、同一优化器/epoch/输入尺寸，只替换模型主体；预训练默认关闭（`model.pretrained: false`），以保证从零训练的可比性。
 
+### 1.3 Lite 部署模型（Route 2）
+
+现有消融表明 CSLF 是唯一在两个数据集方向都为正的模块，AR-Ghost 在 PCOS 无效，动态加权被 A4/A5 否决。因此部署模型采用：
+
+```
+Lite = GhostNet(width_mult) + CSLF(dim, weighting=uniform, align=downsample)
+```
+
+- `configs/experiments/lite_*.yaml`：w=0.875、192 输入，第一步低风险验证（≈50k 参数）；
+- `configs/experiments/lite_edge_*.yaml`：w=0.75、192 输入、uniform/downsample，边缘目标（≈41k 参数）；
+- 可选蒸馏：`train.distill.enabled=true`，教师从 checkpoint 自动读取。
+
+完整依据、目标指标和部署检查清单见 [lite.md](lite.md)。
+
 ## 2. 推荐执行顺序
 
 ### 第一步：数据
@@ -127,13 +141,39 @@ python -m scripts.evaluate_robustness \
   --checkpoint outputs/runs/ovarian5/ova_ghostnet_ovarian5/seed42/checkpoints/best.pt
 ```
 
+### 第八步：Lite 与部署
+
+```bash
+# 第一步：w=0.875、192 输入（≈50k 参数）
+python -m scripts.train --config configs/experiments/lite_ovarian5.yaml --seed 42
+
+# 边缘目标：w=0.75、192、uniform/downsample（≈41k 参数），可加蒸馏
+python -m scripts.train \
+  --config configs/experiments/lite_edge_ovarian5.yaml \
+  --set train.distill.enabled=true \
+  --set train.distill.teacher_checkpoint=outputs/runs/ovarian5/ova_ghostnet_ovarian5/seed42/checkpoints/best.pt \
+  --seed 42
+
+# 效率与部署
+python -m scripts.benchmark_efficiency \
+  --dataset ovarian5 --config configs/experiments/lite_edge_ovarian5.yaml \
+  --batch-sizes 1 32 --device cpu cuda
+python -m scripts.benchmark_deployment \
+  --config configs/experiments/lite_edge_ovarian5.yaml \
+  --checkpoint outputs/runs/ovarian5/lite_edge_ovarian5/seed42/checkpoints/best.pt \
+  --provider cpu --int8
+```
+
+详见 [lite.md](lite.md)。
+
 ## 3. 统计与报告规范
 
 - 每个配置至少 3 个 seed；报告 **mean ± std**，不要只报最好 seed。
 - 模型选择只看验证集；测试集最后评估一次。
 - 五分类报告：macro-F1、balanced accuracy、每类 P/R/F1、混淆矩阵、macro-AUROC；不要只报 accuracy。
 - 消融结论必须分别由 A1/A2（模块贡献）与 A4/A5（加权机制）支撑，而不是只看 A3 > A0。
-- 效率结论必须绑定硬件、batch size、输入尺寸、计时方法；FLOPs 统一用 fvcore 口径。
+- 效率结论必须绑定硬件、runtime、精度、batch size、输入尺寸、计时方法；fvcore 的 `flops` 按 MAC 计数，`macs_g` 已按此修正，不要和 2×FLOPs 口径混用。
+- 部署结论必须在同一设备、同一 runtime、同一精度下对比所有模型，并报告端到端延迟（含预处理）。
 - 两个数据集是独立任务，不能表述为跨数据集泛化或多任务联合学习。
 - 若做 Grad-CAM 定量评价，需要专家 ROI；没有 ROI 时只做定性分析，不要编造定位精度。
 

@@ -22,6 +22,8 @@ Input 224x224x3 (CLAHE 后的超声图)
 - CSLF 默认把 Stage3（40 通道）和 Stage5（80 通道）投影到 D=24 维后融合；融合特征经 GAP 后送入线性分类器。
 - 两个模块均可独立开关；全部关闭时与 `GhostNet` 参数量完全一致。
 
+**Lite 部署变体（Route 2）**：关闭 AR-Ghost，只保留 CSLF；用 `model.width_mult` 缩放 Stage 通道（0.875/0.75），输入 192×192；CSLF 可用 `weighting=uniform` 去掉自适应 beta，用 `align=downsample` 在 14×14 融合以去掉 bilinear 上采样。目标是 40–50k 参数、面向边缘部署。详见 [lite.md](lite.md)。
+
 ## 2. 模块一：AR-Ghost（Adaptive Receptive-field Ghost Bottleneck）
 
 ### 2.1 结构

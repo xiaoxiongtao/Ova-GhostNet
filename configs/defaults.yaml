@@ -41,6 +41,10 @@ model:
   use_cslf: true
   cslf_dim: 24
   cslf_reduction: 4
+  cslf_weighting: dynamic   # dynamic | static | uniform (lite: uniform)
+  cslf_align: upsample      # upsample | downsample (lite: downsample)
+  # Width multiplier for edge-lite variants; 1.0 keeps the reference network.
+  width_mult: 1.0
 
 train:
   epochs: 50
@@ -64,6 +68,13 @@ train:
   min_delta: 0.0
   deterministic: false
   log_branch_weights: true
+  # Optional knowledge distillation for the lite model.  The teacher
+  # architecture is read from the checkpoint's saved config.
+  distill:
+    enabled: false
+    teacher_checkpoint: null
+    temperature: 4.0
+    alpha: 0.5
 
 eval:
   batch_size: 64

@@ -78,14 +78,29 @@ outputs/runs/<dataset>/<run_name>/
 | 字段 | 说明 |
 | --- | --- |
 | `parameters`, `parameters_m` | 可训练参数总量 |
-| `flops`, `flops_g` | 单张前向 FLOPs（fvcore；缺失时 thop × 2） |
-| `macs_g` | 约等于 FLOPs/2，注明为近似值 |
+| `flops`, `flops_g` | 单张前向计算量（fvcore 优先；缺失时 thop × 2） |
+| `flops_tool` | `fvcore` 或 `thop(x2)`，决定下面的换算 |
+| `macs_g` | MAC 数：fvcore ≈ `flops/1e9`；thop(x2) ≈ `flops/2e9` |
+| `width_mult`, `input_size`, `use_ar`, `cslf_*` | 该次测量的模型配置 |
 | `model_size_mb` | `state_dict` 序列化大小 |
 | `latency_ms_per_image`, `latency_ms_std` | 指定设备/批量下每张图推理延迟 |
 | `throughput_images_per_s` | 吞吐 |
 | `peak_memory_mb` | GPU 峰值显存（CPU 为 NaN） |
 
-**统计口径**：论文中必须写明设备、batch size、输入尺寸、预热次数、重复次数、FLOPs 工具及其定义。本项目默认 fvcore 口径，`macs_g` 仅作近似换算，不应与不同工具的数值直接比较。
+**统计口径**：fvcore 的 `flops` 实际按 MAC 计数（1 MAC = 1 flop），因此 `macs_g ≈ flops_g`；thop 分支会把 MAC 乘 2 得到 FLOPs，此时 `macs_g = flops_g/2`。论文中必须写明设备、batch size、输入尺寸、预热次数、重复次数、runtime、精度和工具口径，不要混用 MAC 与 2×FLOPs。
+
+## 5.1 部署基准（`outputs/tables/deployment_<dataset>_<config>.csv`）
+
+`scripts.benchmark_deployment` 导出 ONNX 后用 ONNX Runtime 测量，字段包括：
+
+| 字段 | 说明 |
+| --- | --- |
+| `precision` | `fp32` 或 `int8`（weights-only 动态量化） |
+| `providers` | ONNX Runtime execution providers |
+| `onnx_size_mb` | ONNX 文件大小 |
+| `latency_ms_per_image`, `latency_ms_p50`, `latency_ms_p95`, `throughput_images_per_s` | 部署口径延迟与吞吐 |
+
+注意：动态 INT8 主要加速 MatMul/Gemm；Conv 的 INT8 需要静态 QDQ 或 QAT。端到端延迟还应包含 resize、CLAHE、归一化等预处理。
 
 ## 6. 鲁棒性实验
 

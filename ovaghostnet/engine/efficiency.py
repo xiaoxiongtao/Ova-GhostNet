@@ -129,7 +129,12 @@ def profile_model(
         "flops": flops,
         "flops_g": flops / 1e9 if flops is not None else float("nan"),
         "flops_tool": flops_tool,
-        "macs_g": flops / 2e9 if flops is not None else float("nan"),
+        # fvcore's "flops" is counted as MACs (1 MAC = 1 flop); thop(x2) is 2*MACs.
+        "macs_g": (
+            flops / 1e9
+            if flops is not None and flops_tool == "fvcore"
+            else (flops / 2e9 if flops is not None else float("nan"))
+        ),
         "model_size_mb": model_size_mb(model),
         "device": str(device),
         "input_size": "x".join(str(value) for value in input_size),

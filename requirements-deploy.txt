@@ -1,0 +1,5 @@
+-r requirements.txt
+# ONNX export + ONNX Runtime benchmarking for edge deployment.
+onnx>=1.15
+onnxruntime>=1.17
+# Use onnxruntime-gpu instead of onnxruntime for CUDA providers.
