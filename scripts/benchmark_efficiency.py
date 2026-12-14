@@ -7,7 +7,7 @@ python -m scripts.benchmark_efficiency --dataset pcos --batch-sizes 1 32 --devic
 python -m scripts.benchmark_efficiency --dataset ovarian5 \
     --config configs/experiments/lite_edge_ovarian5.yaml --batch-sizes 1 32 --device cpu cuda
 python -m scripts.benchmark_efficiency --dataset ovarian5 --models ova_ghostnet \
-    --set model.use_ar=false --set model.width_mult=0.75 --set data.input_size=192
+    --set model.width_mult=0.75 --set data.input_size=224
 """
 
 from __future__ import annotations
@@ -33,6 +33,7 @@ from ovaghostnet.utils.config import (
     resolve_path,
 )
 from ovaghostnet.utils.logging import setup_logger
+from ovaghostnet.utils.reporting import frame_to_markdown
 
 
 def parse_args() -> argparse.Namespace:
@@ -174,7 +175,7 @@ def main() -> int:
                         "batch_size": batch_size,
                         "input_size": input_size,
                         "width_mult": float(model_config.get("width_mult", 1.0)),
-                        "use_ar": model_config.get("use_ar"),
+                        "use_cslf": model_config.get("use_cslf"),
                         "cslf_dim": model_config.get("cslf_dim"),
                         "cslf_weighting": model_config.get("cslf_weighting"),
                         "cslf_align": model_config.get("cslf_align"),
@@ -227,7 +228,7 @@ def main() -> int:
         "peak_memory_mb",
         "model_size_mb",
     ]
-    print("\n" + display[columns].to_markdown(index=False, floatfmt=".3f"))
+    print("\n" + frame_to_markdown(display[columns], floatfmt=".3f"))
     print(
         "\nNote: fvcore's 'flops' is counted as MACs (1 MAC = 1 flop in fvcore). "
         "Use macs_g for cross-paper comparisons and state the tool in the paper."

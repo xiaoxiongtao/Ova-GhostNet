@@ -1,6 +1,5 @@
 """Network definitions for Ova-GhostNet and its baselines."""
 
-from .ar_ghost import AdaptiveBranchWeighting, ARGhostBottleneck
 from .cslf import CSLF
 from .ghostnet import GhostBottleneck, GhostModule, GhostNet
 from .ova_ghostnet import OvaGhostNet
@@ -14,8 +13,6 @@ from .registry import (
 )
 
 __all__ = [
-    "ARGhostBottleneck",
-    "AdaptiveBranchWeighting",
     "CSLF",
     "DEFAULT_COMPARISON_MODELS",
     "GhostBottleneck",

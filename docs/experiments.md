@@ -2,18 +2,16 @@
 
 ## 1. 实验矩阵
 
-### 1.1 结构消融（两个数据集分别执行）
+### 1.1 CSLF 消融（两个数据集分别执行）
 
-| 编号 | AR-Ghost | CSLF | 分支权重 | 目的 |
+| 编号 | CSLF | 融合权重 | 对齐 | 目的 |
 | --- | --- | --- | --- | --- |
-| A0 | × | × | — | 原始 GhostNet |
-| A1 | ✓ | × | dynamic | 模块一贡献 |
-| A2 | × | ✓ | — | 模块二贡献 |
-| A3 | ✓ | ✓ | dynamic | 完整模型 |
-| A4 | ✓ | ✓ | uniform | 验证“是否加权” |
-| A5 | ✓ | ✓ | static | 验证“输入自适应” |
+| A0_ghostnet | × | — | — | GhostNet 基线 |
+| A2_cslf_dynamic | ✓ | dynamic | upsample | CSLF 默认（精度点） |
+| A2_cslf_uniform | ✓ | uniform | upsample | 去掉自适应门控，隔离 weighting |
+| A2_cslf_downsample | ✓ | uniform | downsample | 边缘对齐，隔离 align |
 
-配置：`configs/experiments/ablation_pcos.yaml`、`configs/experiments/ablation_ovarian5.yaml`。默认 seeds `[42, 43, 44]`。
+配置：`configs/experiments/ablation_pcos.yaml`、`configs/experiments/ablation_ovarian5.yaml`。默认 seeds `[42, 43, 44]`，统一 224 输入、100 epochs。
 
 ### 1.2 轻量化基线对比
 
@@ -35,14 +33,14 @@
 
 ### 1.3 Lite 部署模型（Route 2）
 
-现有消融表明 CSLF 是唯一在两个数据集方向都为正的模块，AR-Ghost 在 PCOS 无效，动态加权被 A4/A5 否决。因此部署模型采用：
+现有证据中 CSLF 是唯一方向不降的模块；AR-Ghost 和 AR 动态加权已从代码/配置中删除。部署模型采用：
 
 ```
-Lite = GhostNet(width_mult) + CSLF(dim, weighting=uniform, align=downsample)
+Lite = GhostNet(width_mult) + CSLF(dim, weighting, align)
 ```
 
-- `configs/experiments/lite_*.yaml`：w=0.875、192 输入，第一步低风险验证（≈50k 参数）；
-- `configs/experiments/lite_edge_*.yaml`：w=0.75、192 输入、uniform/downsample，边缘目标（≈41k 参数）；
+- `configs/experiments/lite_*.yaml`：w=0.875、224 输入，精度点（≈50k 参数）；
+- `configs/experiments/lite_edge_*.yaml`：w=0.75、224 输入、uniform/downsample，边缘点（≈41k 参数）；
 - 可选蒸馏：`train.distill.enabled=true`，教师从 checkpoint 自动读取。
 
 完整依据、目标指标和部署检查清单见 [lite.md](lite.md)。
@@ -123,9 +121,11 @@ python -m scripts.plot_tradeoff \
 
 若无 GPU，去掉 `cuda`；CPU 延迟测量受线程数影响，论文中需注明硬件与线程设置。
 
+`aggregate_results` 会输出 `input_size_max / width_mult_max / use_cslf_max / cslf_*_max` 等架构字段；`plot_tradeoff` 按“参数 + 输入尺寸 + 宽度 + CSLF 配置”匹配 efficiency 和 metrics，而不是只按 `model` 名，避免多个 Lite 变体产生笛卡尔积。
+
 ### 第七步：可解释性与鲁棒性
 
-Grad-CAM（同时对比原始 GhostNet）：
+Grad-CAM（同时对比原始 GhostNet）。旧的 AR checkpoint 不能加载到新代码，需先用当前配置重新训练：
 
 ```bash
 python -m scripts.gradcam \
@@ -144,10 +144,10 @@ python -m scripts.evaluate_robustness \
 ### 第八步：Lite 与部署
 
 ```bash
-# 第一步：w=0.875、192 输入（≈50k 参数）
+# 精度点：w=0.875、224 输入（≈50k 参数）
 python -m scripts.train --config configs/experiments/lite_ovarian5.yaml --seed 42
 
-# 边缘目标：w=0.75、192、uniform/downsample（≈41k 参数），可加蒸馏
+# 边缘点：w=0.75、224、uniform/downsample（≈41k 参数），可加蒸馏
 python -m scripts.train \
   --config configs/experiments/lite_edge_ovarian5.yaml \
   --set train.distill.enabled=true \
@@ -171,7 +171,7 @@ python -m scripts.benchmark_deployment \
 - 每个配置至少 3 个 seed；报告 **mean ± std**，不要只报最好 seed。
 - 模型选择只看验证集；测试集最后评估一次。
 - 五分类报告：macro-F1、balanced accuracy、每类 P/R/F1、混淆矩阵、macro-AUROC；不要只报 accuracy。
-- 消融结论必须分别由 A1/A2（模块贡献）与 A4/A5（加权机制）支撑，而不是只看 A3 > A0。
+- 消融结论必须分别由 A2_cslf_dynamic vs A0（CSLF 贡献）、A2_cslf_uniform vs A2_cslf_dynamic（weighting）、A2_cslf_downsample vs A2_cslf_uniform（align）支撑。
 - 效率结论必须绑定硬件、runtime、精度、batch size、输入尺寸、计时方法；fvcore 的 `flops` 按 MAC 计数，`macs_g` 已按此修正，不要和 2×FLOPs 口径混用。
 - 部署结论必须在同一设备、同一 runtime、同一精度下对比所有模型，并报告端到端延迟（含预处理）。
 - 两个数据集是独立任务，不能表述为跨数据集泛化或多任务联合学习。
@@ -180,11 +180,10 @@ python -m scripts.benchmark_deployment \
 ## 4. 论文工作路线（对应说明.txt）
 
 1. 复现原始 GhostNet 基线（A0）。
-2. 实现 AR-Ghost，先验证 Stage3/Stage4 插入位置。
-3. 实现 CSLF，验证 Stage3+Stage5 融合。
-4. 完整消融 A0–A5，两个数据集 × 多 seed。
-5. 轻量对比、鲁棒性、Grad-CAM、实际推理速度。
-6. 论文撰写：医学动机 → 模块机制 → 性能/复杂度权衡 → 可复现性。
+2. 实现 CSLF，验证 Stage3+Stage5 融合。
+3. 完整 CSLF 消融（A0 / dynamic / uniform / downsample），两个数据集 × 多 seed。
+4. 轻量对比、鲁棒性、Grad-CAM、实际推理速度。
+5. 论文撰写：医学动机 → 模块机制 → 性能/复杂度权衡 → 可复现性。
 
 可选的 ECA 对照属于额外消融，不是本项目的核心创新模块；当前代码未内置 ECA，以免与两个主模块混淆。若需要，可在 Stage5 后接入 ECA 并作为独立配置实现。
 

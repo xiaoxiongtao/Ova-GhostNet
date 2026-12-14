@@ -32,6 +32,7 @@ from ovaghostnet.engine.trainer import load_checkpoint
 from ovaghostnet.models.registry import build_model, count_parameters
 from ovaghostnet.utils.config import load_config, resolve_path
 from ovaghostnet.utils.logging import setup_logger
+from ovaghostnet.utils.reporting import frame_to_markdown
 
 
 def parse_args() -> argparse.Namespace:
@@ -220,7 +221,7 @@ def main() -> int:
     output.parent.mkdir(parents=True, exist_ok=True)
     frame.to_csv(output, index=False, encoding="utf-8")
     logger.info("Wrote %s", output)
-    print("\n" + frame.to_markdown(index=False, floatfmt=".3f"))
+    print("\n" + frame_to_markdown(frame, floatfmt=".3f"))
     return 0
 
 

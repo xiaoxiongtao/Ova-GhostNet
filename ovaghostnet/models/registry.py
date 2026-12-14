@@ -8,7 +8,7 @@ import torch.nn as nn
 from torchvision import models as tv_models
 
 from .ghostnet import GhostNet
-from .ova_ghostnet import DEFAULT_AR_BLOCKS, OvaGhostNet
+from .ova_ghostnet import OvaGhostNet
 
 # Input resolution differs for Inception-style models.
 MODEL_INPUT_SIZES: dict[str, int] = {
@@ -149,15 +149,9 @@ def build_model(
         )
 
     if name == "ova_ghostnet":
-        ar_blocks = config.get("ar_blocks", DEFAULT_AR_BLOCKS)
         return OvaGhostNet(
             num_classes=num_classes,
             in_chans=in_chans,
-            use_ar=bool(config.get("use_ar", True)),
-            ar_blocks=ar_blocks,
-            ar_weighting=str(config.get("ar_weighting", "dynamic")),
-            ar_reduction=int(config.get("ar_reduction", 16)),
-            ar_min_hidden=int(config.get("ar_min_hidden", 4)),
             use_cslf=bool(config.get("use_cslf", True)),
             cslf_dim=int(config.get("cslf_dim", 24)),
             cslf_reduction=int(config.get("cslf_reduction", 4)),

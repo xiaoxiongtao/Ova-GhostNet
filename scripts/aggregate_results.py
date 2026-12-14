@@ -19,6 +19,7 @@ from ovaghostnet.engine.aggregation import (
     write_aggregate_tables,
 )
 from ovaghostnet.utils.config import resolve_path
+from ovaghostnet.utils.reporting import frame_to_markdown
 from ovaghostnet.viz import plots
 
 
@@ -69,7 +70,7 @@ def main() -> int:
                 format_mean_std(row, metric, ascii_only=True)
                 for _, row in summary.iterrows()
             ]
-    print(display.to_markdown(index=False))
+    print(frame_to_markdown(display))
 
     if args.plot_metric:
         plots.plot_metric_comparison(

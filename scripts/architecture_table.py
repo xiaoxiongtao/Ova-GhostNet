@@ -15,6 +15,7 @@ import torch
 
 from ovaghostnet.models.registry import build_model, count_parameters
 from ovaghostnet.utils.config import CONFIG_ROOT, load_config, load_yaml, resolve_path
+from ovaghostnet.utils.reporting import frame_to_markdown
 
 
 def parse_args() -> argparse.Namespace:
@@ -86,15 +87,13 @@ def main() -> int:
         f"\nModel: {model_config.get('name')} | classes: {num_classes} | "
         f"input: {input_size} | parameters: {total:,} ({total / 1e6:.3f} M)\n"
     )
-    print(frame.to_markdown(index=False, intfmt=","))
+    print(frame_to_markdown(frame, intfmt=","))
     print(f"\nTotal parameters : {total:,}")
     print(f"Width multiplier : {getattr(model, 'width_mult', 1.0)}")
     if getattr(model, "cslf", None) is not None:
         print(f"CSLF dimension   : {model.cslf.dim}")
         print(f"CSLF weighting   : {model.cslf.weighting}")
         print(f"CSLF align       : {model.cslf.align}")
-    if getattr(model, "used_ar_blocks", None):
-        print(f"AR-Ghost blocks  : {model.used_ar_blocks}")
 
     if args.output:
         output = resolve_path(args.output)

@@ -134,6 +134,8 @@ def build_dataloaders(
         "pin_memory": pin_memory,
         "persistent_workers": num_workers > 0,
         "worker_init_fn": worker_init_fn,
+        # Fail fast instead of blocking forever when a worker dies (e.g. OOM).
+        "timeout": 180.0 if num_workers > 0 else 0.0,
     }
     loaders: dict[str, DataLoader] = {}
     loaders["train"] = DataLoader(

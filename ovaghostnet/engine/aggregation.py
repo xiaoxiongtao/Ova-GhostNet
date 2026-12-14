@@ -10,6 +10,7 @@ from typing import Any, Iterable, Mapping, Sequence
 import numpy as np
 import pandas as pd
 
+from ..utils.reporting import frame_to_markdown
 from .metrics import HISTORY_METRIC_KEYS
 
 DEFAULT_SUMMARY_METRICS = (
@@ -48,6 +49,7 @@ def collect_runs(runs_root: str | Path) -> list[dict[str, Any]]:
         metrics = split_metrics.get("test") or split_metrics.get("val") or {}
         if not metrics:
             continue
+        model_config = run.get("model_config") or {}
         row: dict[str, Any] = {
             "run_dir": str(metrics_path.parent),
             "run_name": run.get("run_name", ""),
@@ -57,6 +59,14 @@ def collect_runs(runs_root: str | Path) -> list[dict[str, Any]]:
             "seed": run.get("seed"),
             "parameters": run.get("parameters"),
             "split": "test" if "test" in split_metrics else "val",
+            # Architecture fields keep the efficiency/trade-off merge unambiguous
+            # when several variants share the same model name.
+            "input_size": run.get("input_size"),
+            "width_mult": model_config.get("width_mult", 1.0),
+            "use_cslf": model_config.get("use_cslf"),
+            "cslf_dim": model_config.get("cslf_dim"),
+            "cslf_weighting": model_config.get("cslf_weighting"),
+            "cslf_align": model_config.get("cslf_align"),
         }
         for key in HISTORY_METRIC_KEYS:
             row[key] = metrics.get(key, np.nan)
@@ -76,8 +86,14 @@ def summarize_runs(
     aggregations: dict[str, list[str]] = {
         metric: ["mean", "std", "count"] for metric in metrics
     }
-    if "parameters" in frame.columns:
-        aggregations["parameters"] = ["max"]
+    # Keep one representative architecture per (group, model) so the aggregate
+    # table can be joined to an efficiency table without a many-to-many merge.
+    for column in ("parameters", "input_size", "width_mult", "cslf_dim"):
+        if column in frame.columns:
+            aggregations[column] = ["max"]
+    for column in ("use_cslf", "cslf_weighting", "cslf_align"):
+        if column in frame.columns:
+            aggregations[column] = ["max"]
     grouped = frame.groupby(["group", "model"], dropna=False).agg(aggregations)
     grouped.columns = [
         f"{column}_{stat}" if stat != "count" else f"{column}_n"
@@ -133,7 +149,7 @@ def write_aggregate_tables(
             format_mean_std(row, metric) for _, row in summary.iterrows()
         ]
     markdown_path = out_dir / f"{stem}.md"
-    markdown_path.write_text(display.to_markdown(index=False), encoding="utf-8")
+    markdown_path.write_text(frame_to_markdown(display), encoding="utf-8")
     paths["markdown"] = markdown_path
 
     latex_columns = ["group", "model", "seeds"] + list(metrics)

@@ -5,7 +5,7 @@ Examples
 python -m scripts.train --config configs/experiments/ova_ghostnet_ovarian5.yaml
 python -m scripts.train --config configs/experiments/ova_ghostnet_pcos.yaml --seed 43
 python -m scripts.train --config configs/experiments/ova_ghostnet_ovarian5.yaml \
-    --set model.use_ar=false --run-name ablations/no_ar/seed42
+    --set model.cslf_dim=16 --run-name ablations/cslf_dim16/seed42
 """
 
 from __future__ import annotations

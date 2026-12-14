@@ -139,12 +139,6 @@ def validate_config(config: Mapping[str, Any]) -> None:
         raise ValueError(f"model.width_mult must be in (0, 2], got {width_mult!r}.")
 
     if model.get("name") == "ova_ghostnet":
-        weighting = model.get("ar_weighting", "dynamic")
-        if weighting not in ("dynamic", "static", "uniform"):
-            raise ValueError(
-                "model.ar_weighting must be one of dynamic/static/uniform, "
-                f"got {weighting!r}."
-            )
         cslf_weighting = model.get("cslf_weighting", "dynamic")
         if cslf_weighting not in ("dynamic", "static", "uniform"):
             raise ValueError(
@@ -157,9 +151,8 @@ def validate_config(config: Mapping[str, Any]) -> None:
                 "model.cslf_align must be one of upsample/downsample, "
                 f"got {cslf_align!r}."
             )
-        for stage, block in model.get("ar_blocks", []):
-            if not (1 <= int(stage) <= 5) or int(block) < 0:
-                raise ValueError(f"Invalid AR-Ghost block target: stage={stage}, block={block}")
+        if int(model.get("cslf_dim", 24)) < 1:
+            raise ValueError("model.cslf_dim must be >= 1.")
 
     distill = train.get("distill") or {}
     if bool(distill.get("enabled", False)):

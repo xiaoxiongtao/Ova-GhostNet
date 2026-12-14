@@ -96,3 +96,18 @@ def write_dataframe(frame: Any, path: str | Path) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     frame.to_csv(path, index=False, encoding="utf-8")
     return path
+
+
+def frame_to_markdown(frame: Any, index: bool = False, **kwargs: Any) -> str:
+    """Render a DataFrame as Markdown, with a no-``tabulate`` fallback."""
+    try:
+        return frame.to_markdown(index=index, **kwargs)
+    except ImportError:
+        columns = [str(column) for column in frame.columns]
+        lines = [
+            "| " + " | ".join(columns) + " |",
+            "| " + " | ".join("---" for _ in columns) + " |",
+        ]
+        for _, row in frame.iterrows():
+            lines.append("| " + " | ".join(str(row[column]) for column in frame.columns) + " |")
+        return "\n".join(lines)

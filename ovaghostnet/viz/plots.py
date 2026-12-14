@@ -125,44 +125,34 @@ def plot_branch_weights(
     history: Iterable[Mapping[str, Any]] | pd.DataFrame,
     out_path: str | Path,
 ) -> Path | None:
-    """Plot AR-Ghost branch weights / CSLF fusion weights over epochs."""
+    """Plot CSLF fusion weights over epochs."""
     frame = history_frame(history)
     if frame.empty or "epoch" not in frame.columns:
         return None
 
-    alpha_columns = [column for column in frame.columns if "_alpha" in column]
     beta_columns = [
         column for column in frame.columns if column.startswith("cslf_") and "beta" in column
     ]
-    groups: dict[str, list[str]] = {}
-    for column in alpha_columns:
-        prefix = column.rsplit("_alpha", 1)[0]
-        groups.setdefault(prefix, []).append(column)
-    if beta_columns:
-        groups["cslf_fusion"] = beta_columns
-    if not groups:
+    if not beta_columns:
         return None
 
-    fig, axes = plt.subplots(
-        len(groups), 1, figsize=(6.4, 2.6 * len(groups)), squeeze=False
-    )
-    for axis, (prefix, columns) in zip(axes[:, 0], groups.items()):
-        for index, column in enumerate(sorted(columns)):
-            axis.plot(
-                frame["epoch"],
-                frame[column],
-                color=PALETTE[index % len(PALETTE)],
-                marker="o",
-                markevery=max(1, len(frame) // 10),
-                label=column.replace(prefix + "_", "").replace("_", " "),
-            )
-        axis.set_xlabel("Epoch")
-        axis.set_ylabel("Weight")
-        axis.set_title(prefix.replace("_", " "))
-        axis.set_ylim(0, 1)
-        axis.legend(loc="best", ncol=min(len(columns), 4))
-        axis.spines["top"].set_visible(False)
-        axis.spines["right"].set_visible(False)
+    fig, axis = plt.subplots(1, 1, figsize=(6.4, 2.8))
+    for index, column in enumerate(sorted(beta_columns)):
+        axis.plot(
+            frame["epoch"],
+            frame[column],
+            color=PALETTE[index % len(PALETTE)],
+            marker="o",
+            markevery=max(1, len(frame) // 10),
+            label=column.replace("cslf_fusion_", "").replace("_", " "),
+        )
+    axis.set_xlabel("Epoch")
+    axis.set_ylabel("Weight")
+    axis.set_title("CSLF fusion weights")
+    axis.set_ylim(0, 1)
+    axis.legend(loc="best", ncol=min(len(beta_columns), 4))
+    axis.spines["top"].set_visible(False)
+    axis.spines["right"].set_visible(False)
     fig.tight_layout()
     return _save(fig, out_path)
 

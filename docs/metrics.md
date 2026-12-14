@@ -11,7 +11,7 @@ outputs/runs/<dataset>/<run_name>/
 ├── history.jsonl               # 每个 epoch 一行，崩溃安全
 ├── history.csv                 # 汇总后的逐 epoch 指标
 ├── training_curves.png         # loss / accuracy / macro-F1 曲线
-├── branch_weights.png          # 启用 AR-Ghost/CSLF 时生成：分支权重与融合权重
+├── branch_weights.png          # 启用 CSLF 时生成：融合权重
 ├── checkpoints/
 │   ├── best.pt                 # 按 monitor 指标选择
 │   └── last.pt                 # 最近一个 epoch，用于断点续训
@@ -59,7 +59,7 @@ outputs/runs/<dataset>/<run_name>/
 - `train_grad_norm`：梯度范数（裁剪前）
 - `train_throughput_images_per_s`, `val_throughput_images_per_s`
 - `gpu_peak_mb`：该 epoch 的 GPU 峰值显存
-- `ar_<stage>_block<i>_alpha1..3`：AR-Ghost 三个分支的平均权重（验证集）
+- `cslf_fusion_beta_shallow` / `cslf_fusion_beta_deep`：CSLF 两路融合权重（验证集）
 - `cslf_fusion_beta_shallow`, `cslf_fusion_beta_deep`：CSLF 两路融合权重（验证集）
 
 这些列可直接用于论文中的“动态权重随训练变化”图，也便于检查权重是否坍缩到单一分支。
@@ -81,7 +81,7 @@ outputs/runs/<dataset>/<run_name>/
 | `flops`, `flops_g` | 单张前向计算量（fvcore 优先；缺失时 thop × 2） |
 | `flops_tool` | `fvcore` 或 `thop(x2)`，决定下面的换算 |
 | `macs_g` | MAC 数：fvcore ≈ `flops/1e9`；thop(x2) ≈ `flops/2e9` |
-| `width_mult`, `input_size`, `use_ar`, `cslf_*` | 该次测量的模型配置 |
+| `width_mult`, `input_size`, `use_cslf`, `cslf_*` | 该次测量的模型配置 |
 | `model_size_mb` | `state_dict` 序列化大小 |
 | `latency_ms_per_image`, `latency_ms_std` | 指定设备/批量下每张图推理延迟 |
 | `throughput_images_per_s` | 吞吐 |

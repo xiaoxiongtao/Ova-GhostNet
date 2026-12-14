@@ -1,4 +1,4 @@
-"""Run the full structure ablation (A0-A5) for one dataset.
+"""Run the CSLF ablation (A0 / dynamic / uniform / downsample) for one dataset.
 
 Example
 -------
@@ -21,6 +21,7 @@ from ovaghostnet.engine.aggregation import (
 from ovaghostnet.engine.runner import resolve_run_dir, run_training_job
 from ovaghostnet.utils.config import deep_merge, load_config, resolve_path
 from ovaghostnet.utils.logging import setup_logger
+from ovaghostnet.utils.reporting import frame_to_markdown
 from ovaghostnet.viz import plots
 
 
@@ -138,7 +139,7 @@ def main() -> int:
                 format_mean_std(row, metric, ascii_only=True)
                 for _, row in summary.iterrows()
             ]
-    print("\n" + display.to_markdown(index=False))
+    print("\n" + frame_to_markdown(display))
     logger.info("Ablation tables: %s", paths)
     return 0
 

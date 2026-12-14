@@ -31,23 +31,17 @@ model:
   name: ova_ghostnet
   pretrained: false
   dropout: 0.0
-  # AR-Ghost replaces one bottleneck in Stage 3 and one in Stage 4.
-  use_ar: true
-  ar_blocks: [[3, 1], [4, 0]]
-  ar_weighting: dynamic   # dynamic | static | uniform
-  ar_reduction: 16
-  ar_min_hidden: 4
-  # Cross-stage fusion of Stage 3 and Stage 5 features.
+  # Cross-stage fusion of Stage 3 (detail) and Stage 5 (semantics) features.
   use_cslf: true
   cslf_dim: 24
   cslf_reduction: 4
-  cslf_weighting: dynamic   # dynamic | static | uniform (lite: uniform)
-  cslf_align: upsample      # upsample | downsample (lite: downsample)
+  cslf_weighting: dynamic   # dynamic | static | uniform
+  cslf_align: upsample      # upsample | downsample
   # Width multiplier for edge-lite variants; 1.0 keeps the reference network.
   width_mult: 1.0
 
 train:
-  epochs: 50
+  epochs: 100
   batch_size: 32
   optimizer: adam
   lr: 5.0e-4

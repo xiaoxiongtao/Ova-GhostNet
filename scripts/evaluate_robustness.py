@@ -32,6 +32,7 @@ from ovaghostnet.engine.trainer import load_checkpoint
 from ovaghostnet.models.registry import build_model, get_input_size
 from ovaghostnet.utils.config import apply_override, resolve_path
 from ovaghostnet.utils.logging import setup_logger
+from ovaghostnet.utils.reporting import frame_to_markdown
 from ovaghostnet.viz.plots import GRID, PALETTE, set_style
 
 
@@ -181,7 +182,7 @@ def main() -> int:
     csv_path = output_dir / f"robustness_{args.split}.csv"
     frame.to_csv(csv_path, index=False, encoding="utf-8")
     plot_robustness(frame, output_dir / f"robustness_{args.split}.png")
-    print("\n" + frame.to_markdown(index=False, floatfmt=".4f"))
+    print("\n" + frame_to_markdown(frame, floatfmt=".4f"))
     logger.info("Wrote %s", csv_path)
     return 0
 

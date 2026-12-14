@@ -1,5 +1,5 @@
 """Training loop with AMP, warmup + cosine schedule, early stopping, and
-per-epoch metric logging (including AR-Ghost / CSLF branch weights)."""
+per-epoch metric logging (including CSLF fusion weights)."""
 
 from __future__ import annotations
 
@@ -185,15 +185,12 @@ class Trainer:
         if not self.log_branch_weights:
             return modules
         for name, module in self.model.named_modules():
+            if not hasattr(module, "last_beta"):
+                continue
             short_name = getattr(module, "short_name", name.replace(".", "_"))
-            if hasattr(module, "last_alpha"):
-                modules.append(
-                    (f"ar_{short_name}", module, "last_alpha", ("alpha1", "alpha2", "alpha3"))
-                )
-            elif hasattr(module, "last_beta"):
-                modules.append(
-                    (f"cslf_{short_name}", module, "last_beta", ("beta_shallow", "beta_deep"))
-                )
+            modules.append(
+                (f"cslf_{short_name}", module, "last_beta", ("beta_shallow", "beta_deep"))
+            )
         return modules
 
     # ------------------------------------------------------------------ epoch

@@ -1,8 +1,12 @@
-# Original compact GhostNet baseline on Dataset A (PCOS, 2 classes).
+# Compact GhostNet baseline on Dataset A (PCOS, 2 classes).
+# Unified input 224 and a 100-epoch budget for fair comparison.
 dataset: pcos
 model:
   name: ghostnet
   pretrained: false
   dropout: 0.0
+  use_cslf: false
+data:
+  input_size: 224
 train:
-  epochs: 50
+  epochs: 100

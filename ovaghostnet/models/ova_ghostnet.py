@@ -1,53 +1,31 @@
-"""Ova-GhostNet: GhostNet with AR-Ghost bottlenecks and CSLF fusion.
+"""Ova-GhostNet: compact GhostNet with CSLF cross-stage feature fusion.
 
-Both modules can be switched off independently, which yields every cell of the
-planned ablation table:
+The model is the reference compact GhostNet backbone plus an optional CSLF
+(Cross-Stage Lightweight Feature Fusion) block that fuses Stage 3 detail with
+Stage 5 semantics.  With ``use_cslf=False`` the architecture is exactly the
+GhostNet baseline (same parameter count and forward topology).
 
-==========  =========  ======  =====================
-Variant     AR-Ghost   CSLF    Purpose
-==========  =========  ======  =====================
-A0          no         no      original GhostNet
-A1          yes        no      module 1 contribution
-A2          no         yes     module 2 contribution
-A3          yes        yes     full model
-A4          yes        yes     uniform branch weights
-A5          yes        yes     static branch weights
-==========  =========  ======  =====================
-
-The AR weighting mode is selectable through ``ar_weighting``.
-
-For the edge-lite model use ``use_ar=False`` and a width multiplier
-(``width_mult=0.875`` or ``0.75``); CSLF fusion can additionally use
-``cslf_weighting="uniform"`` and ``cslf_align="downsample"`` to remove the
-adaptive gate and the bilinear interpolate.
+For the edge-lite variants use ``width_mult=0.875`` or ``0.75`` and optionally
+``cslf_weighting="uniform"`` / ``cslf_align="downsample"`` to remove the
+adaptive gate and the bilinear interpolation.
 """
 
 from __future__ import annotations
 
-from typing import Iterable, Sequence
-
 import torch
 import torch.nn as nn
 
-from .ar_ghost import ARGhostBottleneck
 from .cslf import ALIGN_MODES, WEIGHTING_MODES, CSLF
 from .ghostnet import build_ghost_stages, build_stem
 
-DEFAULT_AR_BLOCKS: tuple[tuple[int, int], ...] = ((3, 1), (4, 0))
-
 
 class OvaGhostNet(nn.Module):
-    """Lightweight ovarian ultrasound classifier with two structural modules."""
+    """Lightweight ovarian ultrasound classifier with CSLF fusion."""
 
     def __init__(
         self,
         num_classes: int = 2,
         in_chans: int = 3,
-        use_ar: bool = True,
-        ar_blocks: Sequence[Sequence[int]] = DEFAULT_AR_BLOCKS,
-        ar_weighting: str = "dynamic",
-        ar_reduction: int = 16,
-        ar_min_hidden: int = 4,
         use_cslf: bool = True,
         cslf_dim: int = 24,
         cslf_reduction: int = 4,
@@ -58,7 +36,6 @@ class OvaGhostNet(nn.Module):
     ) -> None:
         super().__init__()
         self.num_classes = num_classes
-        self.use_ar = use_ar
         self.use_cslf = use_cslf
         self.width_mult = float(width_mult)
         self.cslf_weighting = str(cslf_weighting).lower()
@@ -72,36 +49,11 @@ class OvaGhostNet(nn.Module):
             raise ValueError(
                 f"cslf_align must be one of {ALIGN_MODES}, got {cslf_align!r}"
             )
-        self.used_ar_blocks: list[tuple[int, int]] = []
 
         self.stem = build_stem(in_chans, self.width_mult)
         self.stages = build_ghost_stages(self.width_mult)
         self.stage3_channels = int(self.stages[2][-1].oup)
         self.stage5_channels = int(self.stages[4][-1].oup)
-
-        if use_ar:
-            for target in ar_blocks:
-                stage_index, block_index = int(target[0]), int(target[1])
-                stage = self.stages[stage_index - 1]
-                try:
-                    old = stage[block_index]
-                except IndexError as error:
-                    raise ValueError(
-                        f"AR-Ghost target stage {stage_index} block {block_index} "
-                        "does not exist."
-                    ) from error
-                replacement = ARGhostBottleneck(
-                    old.inp,
-                    old.hidden_dim,
-                    old.oup,
-                    old.stride,
-                    weighting=ar_weighting,
-                    reduction=ar_reduction,
-                    min_hidden=ar_min_hidden,
-                )
-                replacement.short_name = f"stage{stage_index}_block{block_index}"
-                stage[block_index] = replacement
-                self.used_ar_blocks.append((stage_index, block_index))
 
         self.cslf = (
             CSLF(
@@ -146,9 +98,3 @@ class OvaGhostNet(nn.Module):
         if return_features:
             return logits, features
         return logits
-
-    @property
-    def ar_modules(self) -> Iterable[tuple[str, ARGhostBottleneck]]:
-        for name, module in self.named_modules():
-            if isinstance(module, ARGhostBottleneck):
-                yield name, module
