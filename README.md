@@ -7,8 +7,6 @@
 当前部署主线是 **Route 2 Lite**：GhostNet + CSLF、宽度缩放 0.875/0.75、统一 224 输入，目标 **40–50k 参数**。AR-Ghost 和 AR 动态/静态加权已从代码与配置中删除（消融不支持），不再保留。详细方案见 [docs/lite.md](docs/lite.md)。
 
 > **重要**：Dataset A（PCOS 二分类）与 Dataset B（五分类）分别训练、分别测试。本项目**不**做跨数据集迁移、联合训练或多任务学习；两套标签不能合并。
->
-> **结果边界**：现有证据只支持把 **CSLF** 作为核心模块。PCOS fresh 3-seed 中 A2（仅 CSLF）97.85 与基线 97.78 持平；五分类旧 3-seed 为 97.80 vs 95.68（旧工作簿，需 fresh 复现）。AR-Ghost 在 PCOS 3/3 seed 低于基线，AR 动态加权被 uniform/static 反超，相关代码已删除。Lite 变体是“参数—精度—延迟”的 Pareto 选择，不是“全面最优”。
 
 ---
 
@@ -22,7 +20,6 @@
 - CSLF 融合 Stage3（细节）与 Stage5（语义），融合特征经 GAP + FC 分类。
 - `use_cslf=False` 时与原始紧凑 GhostNet 参数结构一致，保证公平基线。
 - **部署模型只用 CSLF（A2 结构）**：现有消融中 CSLF 是唯一方向不降的模块；Lite 进一步用宽度缩放把模型压到 40–50k 参数。
-- AR-Ghost 和 AR 动态/静态加权已删除；不要再在代码或论文中引用。
 
 详细结构与公式见 [docs/architecture.md](docs/architecture.md)。
 
